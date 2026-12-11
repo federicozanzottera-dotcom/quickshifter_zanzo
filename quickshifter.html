@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>DT125 Quickshifter PRO</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; user-select: none; }
+  body { background: #0c0f12; color: #ffffff; display: flex; flex-direction: column; min-height: 100vh; padding: 20px 16px; }
+  
+  .header { background: #14191e; border: 1px solid #242b35; border-radius: 20px; padding: 18px; text-align: center; margin-bottom: 14px; }
+  .header h1 { font-size: 20px; letter-spacing: 1.5px; font-weight: 800; margin-bottom: 10px; color: #f3f4f6; }
+  
+  .ble-btn { background: rgba(255, 46, 68, 0.12); border: 1.5px solid #ff2e44; color: #ff2e44; padding: 8px 18px; border-radius: 50px; font-size: 13px; font-weight: 700; letter-spacing: 1px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: 0.2s; }
+  .ble-btn.connected { background: rgba(16, 185, 129, 0.12); border-color: #10b981; color: #10b981; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #14191e; border: 1px solid #242b35; padding: 8px; border-radius: 16px; margin-bottom: 14px; }
+  .mode-btn { background: #1a2028; border: 1px solid #2a3340; color: #9ca3af; padding: 14px 6px; border-radius: 12px; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; cursor: pointer; transition: 0.2s; }
+  .mode-btn.active { background: #ff2e44; border-color: #ff5568; color: #ffffff; box-shadow: 0 0 18px rgba(255, 46, 68, 0.4); }
+
+  .content-area { flex-grow: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+
+  .card { background: #14191e; border: 1px solid #242b35; border-radius: 20px; padding: 18px; text-align: center; }
+  
+  .dial-big { width: 160px; height: 160px; border-radius: 50%; background: #0f1318; border: 2px solid #242b35; margin: 0 auto 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); }
+  .ms-val-row { display: flex; align-items: baseline; }
+  .ms-val { font-size: 58px; font-weight: 800; line-height: 1; text-shadow: 0 0 18px rgba(255, 46, 68, 0.4); }
+  .ms-unit { font-size: 18px; font-weight: 700; color: #d1d5db; margin-left: 4px; }
+  .ms-sub { font-size: 11px; color: #9ca3af; margin-top: 6px; font-weight: 600; letter-spacing: 0.5px; }
+
+  .ctrl-group { display: flex; flex-direction: column; gap: 14px; text-align: left; background: #14191e; border: 1px solid #242b35; border-radius: 20px; padding: 16px; }
+  .ctrl-row { display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid #1c232c; padding-bottom: 12px; }
+  .ctrl-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .ctrl-label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #9ca3af; letter-spacing: 0.5px; }
+  .ctrl-label span.v { color: #ff2e44; font-size: 14px; }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .step-btn { width: 36px; height: 36px; border-radius: 50%; background: #1a2028; border: 1px solid #2a3340; color: #fff; font-size: 20px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+  .step-btn:active { background: #ff2e44; }
+
+  input[type=range] { -webkit-appearance: none; width: 100%; height: 6px; background: #2a3340; border-radius: 5px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #ff2e44; box-shadow: 0 0 10px rgba(255, 46, 68, 0.8); cursor: pointer; }
+
+  .test-btn { margin-top: 14px; width: 100%; background: #14191e; border: 1.5px solid #ff2e44; color: #ff2e44; padding: 16px; border-radius: 16px; font-size: 15px; font-weight: 800; letter-spacing: 1.5px; cursor: pointer; box-shadow: 0 0 15px rgba(255, 46, 68, 0.15); transition: 0.15s; }
+  .test-btn:active { background: #ff2e44; color: #fff; }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>DT125 QUICKSHIFTER PRO</h1>
+    <button id="bleBtn" class="ble-btn" onclick="connectBLE()">
+      <span class="dot"></span>
+      <span id="bleText">CONNETTI BLE</span>
+    </button>
+  </div>
+
+  <div class="modes">
+    <button id="m1" class="mode-btn active" onclick="setMode(1)">CORSA</button>
+    <button id="m2" class="mode-btn" onclick="setMode(2)">SCOPPI</button>
+    <button id="m0" class="mode-btn" onclick="setMode(0)">OFF</button>
+  </div>
+
+  <div class="content-area">
+    <!-- Vista CORSA (Singolo cursore grande) -->
+    <div id="corsaView" class="card">
+      <div class="dial-big">
+        <div class="ms-val-row">
+          <span id="corsaDisplay" class="ms-val">60</span>
+          <span class="ms-unit">ms</span>
+        </div>
+        <span class="ms-sub">TAGLIO SINGOLO</span>
+      </div>
+      <div class="slider-row">
+        <button class="step-btn" onclick="adjustValue('C', -5)">−</button>
+        <input type="range" id="corsaSlider" min="20" max="150" step="5" value="60" oninput="sendValue('C', this.value)">
+        <button class="step-btn" onclick="adjustValue('C', 5)">+</button>
+      </div>
+    </div>
+
+    <!-- Vista SCOPPI (Pannello a 3 cursori indipendenti) -->
+    <div id="scoppiView" class="ctrl-group" style="display: none;">
+      <div class="ctrl-row">
+        <div class="ctrl-label">
+          <span>1° TAGLIO (INNESTO MARCIA)</span>
+          <span id="t1Display" class="v">65 ms</span>
+        </div>
+        <div class="slider-row">
+          <button class="step-btn" onclick="adjustValue('T1', -5)">−</button>
+          <input type="range" id="t1Slider" min="20" max="120" step="5" value="65" oninput="sendValue('T1', this.value)">
+          <button class="step-btn" onclick="adjustValue('T1', 5)">+</button>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label">
+          <span>PAUSA INTERMEDIA</span>
+          <span id="pDisplay" class="v">40 ms</span>
+        </div>
+        <div class="slider-row">
+          <button class="step-btn" onclick="adjustValue('P', -5)">−</button>
+          <input type="range" id="pSlider" min="15" max="100" step="5" value="40" oninput="sendValue('P', this.value)">
+          <button class="step-btn" onclick="adjustValue('P', 5)">+</button>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label">
+          <span>2° TAGLIO (SCOPPIO SCARICO)</span>
+          <span id="t2Display" class="v">35 ms</span>
+        </div>
+        <div class="slider-row">
+          <button class="step-btn" onclick="adjustValue('T2', -5)">−</button>
+          <input type="range" id="t2Slider" min="10" max="80" step="5" value="35" oninput="sendValue('T2', this.value)">
+          <button class="step-btn" onclick="adjustValue('T2', 5)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vista OFF -->
+    <div id="offView" class="card" style="display: none; padding: 40px 20px;">
+      <p style="color: #9ca3af; font-weight: 700; font-size: 15px;">QUICKSHIFTER DISATTIVATO</p>
+      <p style="color: #6b7280; font-size: 12px; margin-top: 6px;">La moto risponde normalmente alla cambiata manuale</p>
+    </div>
+  </div>
+
+  <button class="test-btn" onclick="sendCmd('TEST')">TEST TAGLIO</button>
+
+<script>
+  const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+  const CHAR_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+  let bleChar = null;
+  
+  let currentMode = 1;
+  let valCorsa = 60;
+  let valT1 = 65;
+  let valPausa = 40;
+  let valT2 = 35;
+
+  async function connectBLE() {
+    try {
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ name: 'DT125_QUICKSHIFTER' }],
+        optionalServices: [SERVICE_UUID]
+      });
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      bleChar = await service.getCharacteristic(CHAR_UUID);
+
+      await bleChar.startNotifications();
+      bleChar.addEventListener('characteristicvaluechanged', handleNotification);
+
+      document.getElementById('bleBtn').classList.add('connected');
+      document.getElementById('bleText').innerText = 'BLE CONNESSO';
+
+      device.addEventListener('gattserverdisconnected', () => {
+        document.getElementById('bleBtn').classList.remove('connected');
+        document.getElementById('bleText').innerText = 'RICONNETTI BLE';
+        bleChar = null;
+      });
+
+      sendCmd('SYNC');
+    } catch (err) {
+      alert('Impossibile connettersi: attiva il Bluetooth e accendi la moto.');
+    }
+  }
+
+  function handleNotification(event) {
+    const val = new TextDecoder().decode(event.target.value);
+    const parts = val.split(':');
+    if (parts.length === 5) {
+      currentMode = parseInt(parts[0]);
+      valCorsa = parseInt(parts[1]);
+      valT1 = parseInt(parts[2]);
+      valPausa = parseInt(parts[3]);
+      valT2 = parseInt(parts[4]);
+
+      highlightMode(currentMode);
+      updateUI();
+    }
+  }
+
+  async function sendCmd(cmd) {
+    if (!bleChar) return;
+    try {
+      await bleChar.writeValue(new TextEncoder().encode(cmd));
+    } catch (e) { console.log(e); }
+  }
+
+  function setMode(m) {
+    highlightMode(m);
+    sendCmd('M:' + m);
+  }
+
+  function highlightMode(m) {
+    [0, 1, 2].forEach(id => document.getElementById('m' + id).classList.remove('active'));
+    document.getElementById('m' + m).classList.add('active');
+    
+    document.getElementById('corsaView').style.display = (m === 1) ? 'block' : 'none';
+    document.getElementById('scoppiView').style.display = (m === 2) ? 'flex' : 'none';
+    document.getElementById('offView').style.display = (m === 0) ? 'block' : 'none';
+  }
+
+  function sendValue(prefix, val) {
+    sendCmd(prefix + ':' + val);
+    if (prefix === 'C') { valCorsa = parseInt(val); document.getElementById('corsaDisplay').innerText = val; }
+    if (prefix === 'T1') { valT1 = parseInt(val); document.getElementById('t1Display').innerText = val + ' ms'; }
+    if (prefix === 'P') { valPausa = parseInt(val); document.getElementById('pDisplay').innerText = val + ' ms'; }
+    if (prefix === 'T2') { valT2 = parseInt(val); document.getElementById('t2Display').innerText = val + ' ms'; }
+  }
+
+  function adjustValue(prefix, delta) {
+    let slider, min, max;
+    if (prefix === 'C') { slider = document.getElementById('corsaSlider'); min = 20; max = 150; }
+    if (prefix === 'T1') { slider = document.getElementById('t1Slider'); min = 20; max = 120; }
+    if (prefix === 'P') { slider = document.getElementById('pSlider'); min = 15; max = 100; }
+    if (prefix === 'T2') { slider = document.getElementById('t2Slider'); min = 10; max = 80; }
+
+    let newVal = Math.min(max, Math.max(min, parseInt(slider.value) + delta));
+    slider.value = newVal;
+    sendValue(prefix, newVal);
+  }
+
+  function updateUI() {
+    document.getElementById('corsaDisplay').innerText = valCorsa;
+    document.getElementById('corsaSlider').value = valCorsa;
+
+    document.getElementById('t1Display').innerText = valT1 + ' ms';
+    document.getElementById('t1Slider').value = valT1;
+
+    document.getElementById('pDisplay').innerText = valPausa + ' ms';
+    document.getElementById('pSlider').value = valPausa;
+
+    document.getElementById('t2Display').innerText = valT2 + ' ms';
+    document.getElementById('t2Slider').value = valT2;
+  }
+</script>
+</body>
+</html>
